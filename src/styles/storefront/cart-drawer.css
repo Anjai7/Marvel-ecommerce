@@ -283,3 +283,12 @@
 .cart-drawer-qty button:hover {
   background: #eff6ff;
 }
+
+/* Titles with this card-header structure use a brand-blue bar with white text. */
+.cart-drawer-summary h3 {
+  background: var(--brand-600, #1e56d9);
+  color: #ffffff;
+  padding: 10px 14px;
+  margin: -18px -22px 14px;
+  border-radius: 0;
+}
