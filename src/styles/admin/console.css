@@ -2837,3 +2837,40 @@
   justify-content: flex-end;
   gap: 10px;
 }
+
+/* Breathing room and section grouping for the overview */
+.dashboard-tab-view > .overview-header {
+  margin-bottom: 30px;
+}
+.dashboard-tab-view > .overview-kpi-ribbon {
+  margin-bottom: 32px;
+}
+.dashboard-tab-view > .overview-attention {
+  margin-bottom: 34px;
+}
+.dashboard-tab-view > .dashboard-charts-grid {
+  margin-bottom: 34px;
+}
+.dashboard-tab-view > .recent-orders-card {
+  margin-bottom: 12px;
+}
+.overview-section-label {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 14px;
+}
+.overview-section-label > span:first-child {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--brand-600, #1e56d9);
+}
+.overview-section-hint {
+  font-size: 12px;
+  color: #94a3b8;
+}
+.dashboard-tab-view > .admin-ops-reports {
+  margin-bottom: 34px;
+}

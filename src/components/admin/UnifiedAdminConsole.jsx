@@ -2568,10 +2568,18 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
               defaultMessage={whatsappMessage || ""}
             />
 
-            {/* STORE ANALYTICS — derived from the orders/products/users the console already loads */}
+            {/* SCANNAABLE BREAKDOWNS */}
+            <div className="overview-section-label">
+              <span>Store breakdown</span>
+              <span className="overview-section-hint">Derived from the records already loaded</span>
+            </div>
             <OpsReports orders={orders} products={products} users={users} />
 
-            {/* DYNAMIC CHARTS & ANALYTICS SECTION */}
+            {/* PERFORMANCE TRENDS */}
+            <div className="overview-section-label">
+              <span>Performance</span>
+              <span className="overview-section-hint">Trends and customer mix</span>
+            </div>
             <div className="dashboard-charts-grid">
               {/* CHART 1: REVENUE & SALES TRENDS (RECHART AREA CHART) */}
               <div className="dashboard-chart-card revenue-chart-span">
@@ -2655,7 +2663,11 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
               </div>
             </div>
 
-            {/* RECENT LIVE ORDERS FEED (DYNAMIC FROM DB) */}
+            {/* RECENT ACTIVITY */}
+            <div className="overview-section-label">
+              <span>Recent activity</span>
+              <span className="overview-section-hint">Latest five orders</span>
+            </div>
             <div className="recent-orders-card">
               <div className="chart-card-header">
                 <div>
