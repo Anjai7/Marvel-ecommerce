@@ -55,7 +55,7 @@
   padding: 18px;
   border: 1px solid #e2e8f0;
   border-radius: 14px;
-  background: #ffffff;
+  background: #f1f5f9;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.02);
   transition:
     box-shadow 0.2s ease,
@@ -217,9 +217,11 @@
 .cart-total {
   font-size: 17px;
   font-weight: 800;
-  color: #0f172a;
-  border-top: 1px solid #e2e8f0;
-  padding-top: 12px;
+  color: var(--brand-700);
+  background: var(--brand-50);
+  border-top: 2px solid var(--brand-600);
+  border-radius: 8px;
+  padding: 12px 10px;
   margin-top: 4px;
 }
 

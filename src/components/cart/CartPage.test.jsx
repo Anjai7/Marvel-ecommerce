@@ -125,7 +125,7 @@ describe("CartPage", () => {
     render(<CartPage onNavigateHome={vi.fn()} />);
 
     const removeBtn = screen.getByRole("button", {
-      name: "Remove Marvel T-Shirt from cart",
+      name: "Delete Marvel T-Shirt from cart",
     });
     await user.click(removeBtn);
     expect(cart.removeItem).toHaveBeenCalledWith("p1::");

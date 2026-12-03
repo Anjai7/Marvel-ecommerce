@@ -104,7 +104,7 @@ test("cart page shows items with working quantity steppers and totals", async ({
   await expect(totalRow).toContainText("₹94,947");
   await expect(page.locator(".cart-summary").getByText("19,950")).toBeVisible(); // savings
 
-  await page.getByRole("button", { name: "Remove Smart OLED Watch Ultra from cart" }).click();
+  await page.getByRole("button", { name: "Delete Smart OLED Watch Ultra from cart" }).click();
   await expect(page.getByRole("heading", { name: "Smart OLED Watch Ultra" })).toHaveCount(0);
   await expect(page.locator(".cart-page-head").getByText("3 items")).toBeVisible(); // p1 ×3 remains
 });

@@ -121,10 +121,11 @@ export function CartPage({ onNavigateHome, onCheckout }) {
                   <Button
                     variant="secondary"
                     size="sm"
+                    className="cart-remove-btn cart-delete-btn"
                     onClick={() => removeItem(lineId)}
-                    aria-label={`Remove ${title} from cart`}
+                    aria-label={`Delete ${title} from cart`}
                   >
-                    <Trash2 size={14} /> Remove
+                    <Trash2 size={14} /> Delete
                   </Button>
                 </li>
               );

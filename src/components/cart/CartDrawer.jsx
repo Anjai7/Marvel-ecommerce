@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ArrowRight, Lock, ShoppingBag, X } from "lucide-react";
+import { ArrowRight, Lock, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { Button } from "../ui";
 import { formatCurrency } from "../../lib/currency";
 
@@ -20,6 +20,8 @@ export default function CartDrawer({
   savings = 0,
   onViewCart,
   onCheckout,
+  onUpdateQuantity,
+  onRemove,
   isLoggedIn,
 }) {
   const closeRef = useRef(null);
@@ -83,9 +85,47 @@ export default function CartDrawer({
                   <div className="cart-drawer-item-text">
                     <span className="cart-drawer-item-title">{item.title}</span>
                     <span className="cart-drawer-item-meta">
-                      Qty {item.quantity} ·{" "}
-                      {formatCurrency((Number(item.price) || 0) * item.quantity)}
+                      {formatCurrency((Number(item.price) || 0) * (Number(item.quantity) || 1))}
                     </span>
+                    <div className="cart-drawer-item-controls">
+                      <div className="cart-qty cart-drawer-qty">
+                        <button
+                          type="button"
+                          aria-label={`Decrease quantity for ${item.title}`}
+                          onClick={() =>
+                            onUpdateQuantity?.(
+                              item.lineId ?? `${item.id}-${item.combination_id ?? ""}`,
+                              (Number(item.quantity) || 1) - 1
+                            )
+                          }
+                        >
+                          <Minus size={13} />
+                        </button>
+                        <span aria-label={`Quantity for ${item.title}`}>{item.quantity}</span>
+                        <button
+                          type="button"
+                          aria-label={`Increase quantity for ${item.title}`}
+                          onClick={() =>
+                            onUpdateQuantity?.(
+                              item.lineId ?? `${item.id}-${item.combination_id ?? ""}`,
+                              (Number(item.quantity) || 1) + 1
+                            )
+                          }
+                        >
+                          <Plus size={13} />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        className="cart-drawer-remove"
+                        aria-label={`Delete ${item.title} from cart`}
+                        onClick={() =>
+                          onRemove?.(item.lineId ?? `${item.id}-${item.combination_id ?? ""}`)
+                        }
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
                 </li>
               ))}

@@ -227,9 +227,9 @@ function toApiCombinations(combinations) {
  * order, the customer's order list and the vendor's order list all read
  * the customer's choice the same way.
  */
-function orderItemChoice(item) {
+function orderItemChoice(item, { includeCode = true } = {}) {
   const choice = formatOptionChoices(item?.options);
-  const code = String(item?.code || item?.sku || "").trim();
+  const code = includeCode ? String(item?.code || item?.sku || "").trim() : "";
   if (!choice && !code) return "";
   return [choice, code ? `Code: ${code}` : ""].filter(Boolean).join(" · ");
 }
@@ -241,18 +241,21 @@ function orderItemChoice(item) {
  * so the admin can see it. A line is added only for an item that has options;
  * an order without them reads exactly as it always did.
  */
-function orderItemsCell(order) {
+function orderItemsCell(order, compact = false) {
   const items = Array.isArray(order?.items) ? order.items : [];
   const chosen = items.filter((item) => orderItemChoice(item));
+  const preview = compact ? chosen.slice(0, 2) : chosen;
+  const remaining = compact ? Math.max(0, chosen.length - preview.length) : 0;
   return (
     <>
       {Array.isArray(order?.items) ? `${order.items.length} items` : EMPTY}
-      {chosen.map((item, index) => (
-        <div key={item?.id ?? `${item?.sku ?? ""}-${index}`}>
+      {preview.map((item, index) => (
+        <div key={item?.id ?? `${item?.sku ?? ""}-${index}`} className="order-item-preview-line">
           <strong>{displayValue(item?.title)}</strong>
-          <div className="chart-subtitle">{orderItemChoice(item)}</div>
+          <div className="chart-subtitle">{orderItemChoice(item, { includeCode: !compact })}</div>
         </div>
       ))}
+      {remaining > 0 && <div className="chart-subtitle order-item-more">+{remaining} more</div>}
     </>
   );
 }
@@ -313,6 +316,7 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
   // at most one section is open, and the open section follows the active tab.
   const [expandedMenus, setExpandedMenus] = useState({ dashboard: true });
   const [dashboardView, setDashboardView] = useState("overview"); // "overview" | "sales"
+  const [lowStockExpanded, setLowStockExpanded] = useState(false);
   const [productsView, setProductsView] = useState("list"); // "list" | "add" | "inventory"
   const [ordersView, setOrdersView] = useState("all"); // "all" | order status
   const [orderSearch, setOrderSearch] = useState("");
@@ -953,6 +957,20 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
       featured,
     };
   }, [products]);
+
+  const outOfStockCount = useMemo(
+    () => products.filter((p) => Number(p.stock ?? 0) === 0).length,
+    [products]
+  );
+
+  const lowStockItems = useMemo(
+    () =>
+      products
+        .filter((p) => isLowStock(p.stock) || Number(p.stock ?? 0) === 0)
+        .slice()
+        .sort((a, b) => Number(a.stock ?? 0) - Number(b.stock ?? 0)),
+    [products]
+  );
 
   const uniqueCategories = useMemo(() => {
     const counts = new Map();
@@ -1621,7 +1639,6 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
             <span className={`sidebar-parent-chevron ${expandedMenus.dashboard ? "open" : ""}`}>
               <ChevronDown size={15} />
             </span>
-            {activeTab === "dashboard" && <div className="active-glow-indicator"></div>}
           </button>
           {expandedMenus.dashboard && (
             <div className="sidebar-submenu">
@@ -1668,11 +1685,9 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
               <span className="tab-title">Orders</span>
               <span className="tab-description">Pipeline & Fulfillment</span>
             </div>
-            <span className="tab-badge-counter">{orders.length}</span>
             <span className={`sidebar-parent-chevron ${expandedMenus.orders ? "open" : ""}`}>
               <ChevronDown size={15} />
             </span>
-            {activeTab === "orders" && <div className="active-glow-indicator"></div>}
           </button>
           {expandedMenus.orders && (
             <div className="sidebar-submenu">
@@ -1729,11 +1744,9 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
               <span className="tab-title">Products</span>
               <span className="tab-description">Catalog & Inventory</span>
             </div>
-            <span className="tab-badge-counter">{products.length}</span>
             <span className={`sidebar-parent-chevron ${expandedMenus.products ? "open" : ""}`}>
               <ChevronDown size={15} />
             </span>
-            {activeTab === "products" && <div className="active-glow-indicator"></div>}
           </button>
           {expandedMenus.products && (
             <div className="sidebar-submenu">
@@ -1793,7 +1806,6 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
               <span className="tab-title">Coupons</span>
               <span className="tab-description">Generate &amp; Manage</span>
             </div>
-            {activeTab === "coupons" && <div className="active-glow-indicator"></div>}
           </button>
 
           {/* MENU 4: CUSTOMERS (with submenu) */}
@@ -1812,11 +1824,9 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
               <span className="tab-title">Customers</span>
               <span className="tab-description">Insights & Repeat</span>
             </div>
-            <span className="tab-badge-counter">{salesReport.repeat.totalCustomers}</span>
             <span className={`sidebar-parent-chevron ${expandedMenus.customers ? "open" : ""}`}>
               <ChevronDown size={15} />
             </span>
-            {activeTab === "customers" && <div className="active-glow-indicator"></div>}
           </button>
           {expandedMenus.customers && (
             <div className="sidebar-submenu">
@@ -1864,11 +1874,9 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
               <span className="tab-title">Users</span>
               <span className="tab-description">Accounts & Roles</span>
             </div>
-            <span className="tab-badge-counter">{users.length}</span>
             <span className={`sidebar-parent-chevron ${expandedMenus.users ? "open" : ""}`}>
               <ChevronDown size={15} />
             </span>
-            {activeTab === "users" && <div className="active-glow-indicator"></div>}
           </button>
           {expandedMenus.users && (
             <div className="sidebar-submenu">
@@ -1921,9 +1929,6 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
               <span className={`sidebar-parent-chevron ${expandedMenus.siteContent ? "open" : ""}`}>
                 <ChevronDown size={15} />
               </span>
-              {["menus", "hero", "categories", "banners", "footer"].includes(activeTab) && (
-                <div className="active-glow-indicator"></div>
-              )}
             </button>
           )}
           {canManageSiteContent && expandedMenus.siteContent && (
@@ -1993,7 +1998,6 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
             <span className={`sidebar-parent-chevron ${expandedMenus.settings ? "open" : ""}`}>
               <ChevronDown size={15} />
             </span>
-            {activeTab === "settings" && <div className="active-glow-indicator"></div>}
           </button>
           {expandedMenus.settings && (
             <div className="sidebar-submenu">
@@ -2209,6 +2213,89 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                   </span>
                 </div>
               </div>
+            </div>
+
+            {/* LOW-STOCK INTELLIGENCE */}
+            <div className="inventory-attention-card">
+              <div className="inventory-attention-header">
+                <div>
+                  <h3 className="chart-title">Inventory attention</h3>
+                  <p className="chart-subtitle">
+                    Products needing restock (threshold: {LOW_STOCK_THRESHOLD})
+                  </p>
+                </div>
+                <div className="inventory-attention-counts">
+                  <span className="inventory-attention-count low">
+                    <span className="inventory-attention-pulse">{metrics.lowStockProducts}</span>{" "}
+                    low stock
+                  </span>
+                  <span className="inventory-attention-count out">
+                    {outOfStockCount} out of stock
+                  </span>
+                </div>
+              </div>
+              {lowStockItems.length === 0 ? (
+                <p className="inventory-attention-empty">All products are well stocked.</p>
+              ) : (
+                <>
+                  <div className="inventory-attention-summary">
+                    <span className="inventory-attention-number">{lowStockItems.length}</span>
+                    <span>products need attention</span>
+                    <button
+                      type="button"
+                      className="inventory-attention-toggle"
+                      onClick={() => setLowStockExpanded((v) => !v)}
+                    >
+                      {lowStockExpanded ? "Hide details" : "View details"}
+                    </button>
+                  </div>
+                  {lowStockExpanded && (
+                    <ul className="inventory-attention-list">
+                      {lowStockItems.map((product) => (
+                        <li key={product.id} className="inventory-attention-item">
+                          <div className="inventory-attention-item-info">
+                            <span className="inventory-attention-item-name">
+                              {displayValue(product.title)}
+                            </span>
+                            <span className="inventory-attention-item-meta">
+                              {product.sku || "—"} • {product.category || "Uncategorized"}
+                            </span>
+                          </div>
+                          <span
+                            className={`inventory-attention-stock ${Number(product.stock ?? 0) === 0 ? "out" : "low"}`}
+                          >
+                            {Number(product.stock ?? 0)} left
+                          </span>
+                          <button
+                            type="button"
+                            className="action-btn view-btn"
+                            onClick={() => {
+                              handleOpenEditProduct(product);
+                              setActiveTab("products");
+                            }}
+                            aria-label={`Edit ${displayValue(product.title)}`}
+                          >
+                            <Edit2 size={14} />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="inventory-attention-actions">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setActiveTab("products");
+                        setProductsView("inventory");
+                        setProductPage(1);
+                      }}
+                    >
+                      View all inventory
+                    </Button>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* STORE ANALYTICS — derived from the orders/products/users the console already loads */}
@@ -3645,24 +3732,6 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
         {/* ================================================== */}
         {!dataUnavailable && activeTab === "orders" && (
           <div className="dashboard-tab-view animate-fade-in">
-            <div className="report-pills-row">
-              {[
-                ["all", "All Orders", orders.length],
-                ...ORDER_STATUSES.map((status) => [
-                  status,
-                  ORDER_STATUS_LABELS[status],
-                  salesReport.statuses[status],
-                ]),
-              ].map(([value, label, count]) => (
-                <button
-                  key={value}
-                  onClick={() => setOrdersView(value)}
-                  className={`chart-pill-btn ${ordersView === value ? "active" : ""}`}
-                >
-                  {label} ({count})
-                </button>
-              ))}
-            </div>
             <div className="users-control-toolbar">
               <SearchInput
                 value={orderSearch}
@@ -3674,28 +3743,17 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                 ariaLabel="Search orders"
                 clearLabel="Clear order search"
               />
-              <div className="toolbar-filters-group">
-                <div className="filter-select-wrapper">
-                  <ArrowUpDown size={14} className="filter-icon" />
-                  <select
-                    id="order-sort-order"
-                    aria-label="Sort orders"
-                    value={orderSortOrder}
-                    onChange={(e) => {
-                      setOrderSortOrder(e.target.value);
-                      setOrderPage(1);
-                    }}
-                    className="filter-dropdown"
-                  >
-                    <option value="newest">Sort: Newest First</option>
-                    <option value="oldest">Sort: Oldest First</option>
-                    <option value="amount_desc">Sort: Amount (High to Low)</option>
-                    <option value="amount_asc">Sort: Amount (Low to High)</option>
-                    <option value="items_desc">Sort: Items Count (High to Low)</option>
-                  </select>
+              {totalOrderPages > 1 && (
+                <div className="toolbar-pagination-group">
+                  <ConsolePagination
+                    currentPage={validOrderPage}
+                    totalPages={totalOrderPages}
+                    onPageChange={setOrderPage}
+                  />
                 </div>
-
-                {(orderSearch || ordersView !== "all" || orderSortOrder !== "newest") && (
+              )}
+              <div className="toolbar-filters-group">
+                {(orderSearch || ordersView !== "all") && (
                   <button
                     type="button"
                     onClick={() => {
@@ -3727,7 +3785,7 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                 )}
               </div>
               <div className="table-responsive-wrapper">
-                <Table className="ui-table--cards">
+                <Table className="ui-table--cards admin-orders-table">
                   <TableHeader>
                     <TableRow>
                       <TableHead scope="col">Sl. No.</TableHead>
@@ -3773,7 +3831,9 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                               </span>
                             </div>
                           </TableCell>
-                          <TableCell data-label="Items">{orderItemsCell(order)}</TableCell>
+                          <TableCell data-label="Items" className="order-items-cell">
+                            {orderItemsCell(order, true)}
+                          </TableCell>
                           <TableCell className="font-bold text-emerald" data-label="Total">
                             {money(order.total_amount)}
                           </TableCell>
@@ -3808,18 +3868,27 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                 </Table>
               </div>
 
-              {totalOrderPages > 1 && (
-                <div className="table-pagination-footer">
-                  <div className="text-sm text-muted">
-                    Page <strong>{validOrderPage}</strong> of <strong>{totalOrderPages}</strong>
-                  </div>
-                  <ConsolePagination
-                    currentPage={validOrderPage}
-                    totalPages={totalOrderPages}
-                    onPageChange={setOrderPage}
-                  />
-                </div>
-              )}
+              <div className="report-pills-row orders-status-filters">
+                {[
+                  ["all", "All Orders", orders.length],
+                  ...ORDER_STATUSES.map((status) => [
+                    status,
+                    ORDER_STATUS_LABELS[status],
+                    salesReport.statuses[status],
+                  ]),
+                ].map(([value, label, count]) => (
+                  <button
+                    key={value}
+                    onClick={() => {
+                      setOrdersView(value);
+                      setOrderPage(1);
+                    }}
+                    className={`chart-pill-btn ${ordersView === value ? "active" : ""}`}
+                  >
+                    {label} ({count})
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}

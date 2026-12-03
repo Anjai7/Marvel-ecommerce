@@ -67,9 +67,11 @@ export default function Header({
   let cartItems = [];
   let cartSubtotal = 0;
   let cartSavings = 0;
+  let cartApi = null;
   try {
     // eslint-disable-next-line react-hooks/rules-of-hooks -- unconditional call; try/catch only guards missing CartProvider in isolated tests
     const cart = useCart();
+    cartApi = cart;
     if (cart && Array.isArray(cart.items)) cartItems = cart.items;
     cartSubtotal = Number(cart?.subtotal) || 0;
     cartSavings = Number(cart?.savings) || 0;
@@ -348,6 +350,8 @@ export default function Header({
             cartCount={cartCount}
             subtotal={cartSubtotal}
             savings={cartSavings}
+            onUpdateQuantity={cartApi?.updateQuantity}
+            onRemove={cartApi?.removeItem}
             isLoggedIn={isLoggedIn}
             onViewCart={() => {
               setCartOpen(false);
