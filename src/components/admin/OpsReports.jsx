@@ -141,6 +141,15 @@ export default function OpsReports({ orders = [], products = [], users = [] }) {
         </div>
       </div>
 
+      <div className="ops-platform-totals">
+        <div>
+          <span className="ops-platform-totals-label">Platform Totals</span>
+          <span className="ops-platform-totals-sub">Revenue across every recorded order</span>
+        </div>
+        <strong className="ops-platform-totals-value">{formatCurrency(report.totalRevenue)}</strong>
+        <IndianRupee size={18} className="text-muted" />
+      </div>
+
       <div className="report-card">
         <div className="chart-card-header">
           <div>
@@ -162,17 +171,6 @@ export default function OpsReports({ orders = [], products = [], users = [] }) {
             ))}
           </ul>
         )}
-      </div>
-
-      <div className="report-card">
-        <div className="chart-card-header">
-          <div>
-            <h3 className="chart-title">Platform Totals</h3>
-            <p className="chart-subtitle">Revenue across every recorded order</p>
-          </div>
-          <IndianRupee size={18} className="text-muted" />
-        </div>
-        <p className="ops-total-revenue">{formatCurrency(report.totalRevenue)}</p>
       </div>
     </section>
   );

@@ -56,19 +56,21 @@
   justify-content: space-between;
   gap: 12px;
   padding: 20px 22px 16px;
-  border-bottom: 1px solid var(--gray-200);
+  background: var(--brand-600, #1e56d9);
+  color: #ffffff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .cart-drawer-head h2 {
   font-size: 19px;
   font-weight: 800;
-  color: var(--gray-900);
+  color: #ffffff;
   margin: 0 0 2px;
 }
 
 .cart-drawer-count {
   font-size: 12px;
-  color: var(--gray-500);
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .cart-drawer-close {
@@ -77,10 +79,10 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--gray-200);
+  border: 1px solid rgba(255, 255, 255, 0.4);
   border-radius: 50%;
-  background: #ffffff;
-  color: var(--gray-700);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
   cursor: pointer;
   transition:
     background 0.18s ease,
@@ -93,8 +95,11 @@
 }
 
 .cart-drawer-body {
-  flex: 1;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: calc(100dvh - 290px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 8px 22px;
 }
 
@@ -224,4 +229,57 @@
   .cart-drawer-overlay {
     transition: none;
   }
+}
+
+/* Cart sidebar row controls: delete reveals on hover/focus, always on touch */
+.cart-drawer-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: #e2e8f0;
+  color: #334155;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.18s ease,
+    background 0.18s ease,
+    color 0.18s ease;
+}
+.cart-drawer-item:hover .cart-drawer-remove,
+.cart-drawer-item:focus-within .cart-drawer-remove {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .cart-drawer-remove {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (max-width: 768px) {
+  .cart-drawer-remove {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.cart-drawer-remove:hover {
+  background: #cbd5e1;
+  color: #b91c1c;
+}
+.cart-drawer-qty span {
+  color: #ffffff;
+}
+.cart-drawer-qty button {
+  background: #ffffff;
+  color: var(--brand-700, #1742a8);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  font-weight: 700;
+}
+.cart-drawer-qty button:hover {
+  background: #eff6ff;
 }

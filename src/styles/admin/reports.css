@@ -380,20 +380,12 @@
   background: rgba(255, 255, 255, 0.16);
   color: #ffffff;
   font-weight: 700;
-  border-left: 3px solid #14b8a6;
+  border-left: 3px solid rgba(255, 255, 255, 0.7);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
 }
 
 .sidebar-submenu-count {
-  margin-left: auto;
-  font-size: 11px;
-  font-weight: 700;
-  font-family: monospace, system-ui;
-  background: #f43f5e;
-  color: #ffffff;
-  border-radius: 10px;
-  padding: 1px 7px;
-  letter-spacing: 0.3px;
+  display: none;
 }
 
 .sidebar-parent-chevron {

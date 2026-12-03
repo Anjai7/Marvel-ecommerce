@@ -28,6 +28,7 @@ import {
   X,
   Menu,
   ExternalLink,
+  MessageCircle,
   Copy,
   Lock,
   ArrowUpRight,
@@ -54,6 +55,10 @@ import {
   Button,
   Input,
   RequiredMark,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
   Table,
   TableBody,
   TableCell,
@@ -134,6 +139,7 @@ import FooterEditor from "./FooterEditor";
 import InventoryTools from "./InventoryTools";
 import AuditLog from "./AuditLog";
 import OpsReports from "./OpsReports";
+import WhatsAppComposer from "./WhatsAppComposer";
 import CouponsManager from "./CouponsManager";
 import { CreateUserForm, ViewUserPanel, EditUserForm, ResetPasswordForm } from "./forms";
 import AdminConfirmStrip from "./AdminConfirmStrip";
@@ -317,6 +323,8 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
   const [expandedMenus, setExpandedMenus] = useState({ dashboard: true });
   const [dashboardView, setDashboardView] = useState("overview"); // "overview" | "sales"
   const [lowStockExpanded, setLowStockExpanded] = useState(false);
+  const [whatsappMessage, setWhatsappMessage] = useState(null);
+  const [overviewDetail, setOverviewDetail] = useState(null);
   const [productsView, setProductsView] = useState("list"); // "list" | "add" | "inventory"
   const [ordersView, setOrdersView] = useState("all"); // "all" | order status
   const [orderSearch, setOrderSearch] = useState("");
@@ -1086,12 +1094,38 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
           const bCount = Array.isArray(b.items) ? b.items.length : 0;
           return bCount - aCount;
         }
+        case "id_asc":
+          return String(a.id ?? "").localeCompare(String(b.id ?? ""));
+        case "id_desc":
+          return String(b.id ?? "").localeCompare(String(a.id ?? ""));
+        case "status_asc":
+          return String(a.status ?? "").localeCompare(String(b.status ?? ""));
+        case "status_desc":
+          return String(b.status ?? "").localeCompare(String(a.status ?? ""));
         case "newest":
         default:
           return new Date(b.created_at || 0) - new Date(a.created_at || 0);
       }
     });
   }, [visibleOrders, orderSortOrder]);
+
+  const orderSortPairs = {
+    id: ["id_desc", "id_asc"],
+    amount: ["amount_desc", "amount_asc"],
+    status: ["status_desc", "status_asc"],
+    date: ["newest", "oldest"],
+  };
+  const toggleOrderSort = (key) => {
+    const [desc, asc] = orderSortPairs[key] || orderSortPairs.date;
+    setOrderSortOrder((prev) => (prev === desc ? asc : desc));
+    setOrderPage(1);
+  };
+  const orderSortIndicator = (key) => {
+    const [desc, asc] = orderSortPairs[key] || orderSortPairs.date;
+    if (orderSortOrder === desc) return <span className="sort-indicator">↓</span>;
+    if (orderSortOrder === asc) return <span className="sort-indicator">↑</span>;
+    return <ArrowUpDown size={12} className="sort-indicator-muted" aria-hidden="true" />;
+  };
 
   const customerRows = useMemo(() => customerStats(users, orders), [users, orders]);
 
@@ -1703,7 +1737,6 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
               >
                 <ClipboardList size={14} />
                 <span>All Orders</span>
-                <span className="sidebar-submenu-count">{orders.length}</span>
               </button>
               {ORDER_STATUSES.map((status) => {
                 const StatusIcon = ORDER_STATUS_ICONS[status];
@@ -1721,7 +1754,6 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                   >
                     <StatusIcon size={14} />
                     <span>{ORDER_STATUS_LABELS[status]}</span>
-                    <span className="sidebar-submenu-count">{salesReport.statuses[status]}</span>
                   </button>
                 );
               })}
@@ -1762,7 +1794,6 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
               >
                 <Eye size={14} />
                 <span>View Product</span>
-                <span className="sidebar-submenu-count">{products.length}</span>
               </button>
               <button
                 id="admin-tab-products-inventory"
@@ -1855,7 +1886,6 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
               >
                 <Repeat size={14} />
                 <span>Repeat Buyers</span>
-                <span className="sidebar-submenu-count">{salesReport.repeat.repeatCustomers}</span>
               </button>
             </div>
           )}
@@ -1892,7 +1922,6 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
               >
                 <Eye size={14} />
                 <span>View Users</span>
-                <span className="sidebar-submenu-count">{users.length}</span>
               </button>
               <button
                 id="admin-tab-users-add"
@@ -2127,12 +2156,50 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
         {/* ================================================== */}
         {!dataUnavailable && activeTab === "dashboard" && dashboardView === "overview" && (
           <div className="dashboard-tab-view animate-fade-in">
-            {/* KPI STATS CARDS GRID */}
-            <div className="metrics-cards-grid">
-              {/* Card 1: Total Revenue */}
-              <div className="kpi-metric-card revenue-card">
+            {/* OVERVIEW HEADER — one clear verdict + one primary action */}
+            <header className="overview-header">
+              <div>
+                <span className="overview-eyebrow">STORE COMMAND CENTER</span>
+                <h1 className="overview-title">Overview</h1>
+                <p className="overview-subtitle">
+                  Live snapshot of revenue, orders, customers and inventory. Select a metric to
+                  investigate.
+                </p>
+              </div>
+              <div className="overview-header-actions">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={loadDashboardData}
+                  disabled={refreshing}
+                  leftIcon={<RefreshCw size={14} className={refreshing ? "spin-icon" : ""} />}
+                >
+                  {refreshing ? "Refreshing…" : "Refresh"}
+                </Button>
+                <Button
+                  variant="accent"
+                  size="sm"
+                  onClick={() => setDashboardView("sales")}
+                  leftIcon={<BarChart3 size={14} />}
+                >
+                  Sales report
+                </Button>
+              </div>
+            </header>
+
+            {/* LAYER 1 — STATUS: four contextual KPIs, each opens its own view */}
+            <section className="overview-kpi-ribbon" aria-label="Key metrics">
+              <button
+                type="button"
+                className="kpi-metric-card revenue-card"
+                onClick={() => setDashboardView("sales")}
+                aria-label="View sales report"
+              >
                 <div className="kpi-card-header">
-                  <span className="kpi-label">TOTAL PLATFORM REVENUE</span>
+                  <div>
+                    <span className="kpi-label">Total Platform Revenue</span>
+                    <span className="kpi-period">All time</span>
+                  </div>
                   <div className="kpi-icon-bubble emerald">
                     <IndianRupee size={20} />
                   </div>
@@ -2150,17 +2217,24 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                     >
                       <TrendingUp size={13} />
                       {salesReport.growth.percent >= 0 ? "+" : ""}
-                      {salesReport.growth.percent.toFixed(1)}%
+                      {salesReport.growth.percent.toFixed(1)}% vs prior period
                     </span>
                   )}
-                  <span className="kpi-subtext">Avg Order: {formatCurrency(metrics.aov)}</span>
+                  <span className="kpi-subtext">Avg order {formatCurrency(metrics.aov)}</span>
                 </div>
-              </div>
+              </button>
 
-              {/* Card 2: Total Orders */}
-              <div className="kpi-metric-card orders-card">
+              <button
+                type="button"
+                className="kpi-metric-card orders-card"
+                onClick={() => setOverviewDetail("orders")}
+                aria-label="View order attention details"
+              >
                 <div className="kpi-card-header">
-                  <span className="kpi-label">TOTAL ORDERS PLACED</span>
+                  <div>
+                    <span className="kpi-label">Total Orders Placed</span>
+                    <span className="kpi-period">All time</span>
+                  </div>
                   <div className="kpi-icon-bubble blue">
                     <ShoppingBag size={20} />
                   </div>
@@ -2168,20 +2242,31 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                 <div className="kpi-value-row">
                   <span className="kpi-number">{metrics.totalOrders}</span>
                 </div>
+                <div className="kpi-split-bar" aria-hidden="true">
+                  <span className="kpi-split delivered" />
+                  <span className="kpi-split in-flight" />
+                </div>
                 <div className="kpi-footer-row">
                   <span className="kpi-status-tag completed">
-                    {metrics.completedOrders} Delivered
+                    {metrics.completedOrders} delivered
                   </span>
                   <span className="kpi-status-tag processing">
-                    {metrics.processingOrders} In Flight
+                    {metrics.processingOrders} in flight
                   </span>
                 </div>
-              </div>
+              </button>
 
-              {/* Card 3: Registered Users */}
-              <div className="kpi-metric-card users-card">
+              <button
+                type="button"
+                className="kpi-metric-card users-card"
+                onClick={() => setActiveTab("users")}
+                aria-label="View users"
+              >
                 <div className="kpi-card-header">
-                  <span className="kpi-label">REGISTERED USERS (DB)</span>
+                  <div>
+                    <span className="kpi-label">Registered Users</span>
+                    <span className="kpi-period">Database</span>
+                  </div>
                   <div className="kpi-icon-bubble purple">
                     <Users size={20} />
                   </div>
@@ -2191,15 +2276,22 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                 </div>
                 <div className="kpi-footer-row">
                   <span className="kpi-subtext">
-                    {metrics.vendorsCount} Vendors • {metrics.customersCount} Customers
+                    {metrics.vendorsCount} vendors • {metrics.customersCount} customers
                   </span>
                 </div>
-              </div>
+              </button>
 
-              {/* Card 4: Catalog Products */}
-              <div className="kpi-metric-card products-card">
+              <button
+                type="button"
+                className="kpi-metric-card products-card"
+                onClick={() => setOverviewDetail("stock")}
+                aria-label="View inventory attention details"
+              >
                 <div className="kpi-card-header">
-                  <span className="kpi-label">ACTIVE CATALOG ITEMS</span>
+                  <div>
+                    <span className="kpi-label">Active Catalog Items</span>
+                    <span className="kpi-period">Live catalog</span>
+                  </div>
                   <div className="kpi-icon-bubble amber">
                     <Package size={20} />
                   </div>
@@ -2209,94 +2301,272 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                 </div>
                 <div className="kpi-footer-row">
                   <span className="kpi-subtext">
-                    {metrics.inStockProducts} In Stock • {metrics.lowStockProducts} Low Stock
+                    {metrics.inStockProducts} in stock •{" "}
+                    <strong className="kpi-low-stock">{metrics.lowStockProducts} low</strong>
                   </span>
                 </div>
-              </div>
-            </div>
+              </button>
+            </section>
 
-            {/* LOW-STOCK INTELLIGENCE */}
-            <div className="inventory-attention-card">
-              <div className="inventory-attention-header">
-                <div>
-                  <h3 className="chart-title">Inventory attention</h3>
-                  <p className="chart-subtitle">
-                    Products needing restock (threshold: {LOW_STOCK_THRESHOLD})
-                  </p>
-                </div>
-                <div className="inventory-attention-counts">
-                  <span className="inventory-attention-count low">
-                    <span className="inventory-attention-pulse">{metrics.lowStockProducts}</span>{" "}
-                    low stock
-                  </span>
-                  <span className="inventory-attention-count out">
-                    {outOfStockCount} out of stock
-                  </span>
+            {/* LAYER 2 — ACTION: what needs attention right now */}
+            <section className="overview-attention" aria-label="Needs attention">
+              <div className="overview-attention-main">
+                {/* LOW-STOCK INTELLIGENCE */}
+                <div className="inventory-attention-card">
+                  <div className="inventory-attention-header">
+                    <div>
+                      <h3 className="chart-title">Inventory attention</h3>
+                      <p className="chart-subtitle">
+                        Products needing restock (threshold: {LOW_STOCK_THRESHOLD})
+                      </p>
+                    </div>
+                    <div className="inventory-attention-counts">
+                      <span className="inventory-attention-count low">
+                        <span className="inventory-attention-pulse">
+                          {metrics.lowStockProducts}
+                        </span>{" "}
+                        low stock
+                      </span>
+                      <span className="inventory-attention-count out">
+                        {outOfStockCount} out of stock
+                      </span>
+                      <button
+                        type="button"
+                        className="overview-whatsapp-btn"
+                        onClick={() =>
+                          setWhatsappMessage(
+                            `Marvel Market stock alert: ${metrics.lowStockProducts} products are low in stock and ${outOfStockCount} are out of stock. Please review the inventory.`
+                          )
+                        }
+                      >
+                        <MessageCircle size={14} /> WhatsApp
+                      </button>
+                    </div>
+                  </div>
+                  {lowStockItems.length === 0 ? (
+                    <p className="inventory-attention-empty">All products are well stocked.</p>
+                  ) : (
+                    <>
+                      <div className="inventory-attention-summary">
+                        <span className="inventory-attention-number">{lowStockItems.length}</span>
+                        <span>products need attention</span>
+                        <button
+                          type="button"
+                          className="inventory-attention-toggle"
+                          onClick={() => setLowStockExpanded((v) => !v)}
+                        >
+                          {lowStockExpanded ? "Hide details" : "View details"}
+                        </button>
+                      </div>
+                      {lowStockExpanded && (
+                        <ul className="inventory-attention-list">
+                          {lowStockItems.map((product) => (
+                            <li key={product.id} className="inventory-attention-item">
+                              <div className="inventory-attention-item-info">
+                                <span className="inventory-attention-item-name">
+                                  {displayValue(product.title)}
+                                </span>
+                                <span className="inventory-attention-item-meta">
+                                  {product.sku || "—"} • {product.category || "Uncategorized"}
+                                </span>
+                              </div>
+                              <span
+                                className={`inventory-attention-stock ${Number(product.stock ?? 0) === 0 ? "out" : "low"}`}
+                              >
+                                {Number(product.stock ?? 0)} left
+                              </span>
+                              <button
+                                type="button"
+                                className="action-btn view-btn"
+                                onClick={() => {
+                                  handleOpenEditProduct(product);
+                                  setActiveTab("products");
+                                }}
+                                aria-label={`Edit ${displayValue(product.title)}`}
+                              >
+                                <Edit2 size={14} />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <div className="inventory-attention-actions">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setActiveTab("products");
+                            setProductsView("inventory");
+                            setProductPage(1);
+                          }}
+                        >
+                          Go to Full Page
+                        </Button>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
-              {lowStockItems.length === 0 ? (
-                <p className="inventory-attention-empty">All products are well stocked.</p>
-              ) : (
-                <>
-                  <div className="inventory-attention-summary">
-                    <span className="inventory-attention-number">{lowStockItems.length}</span>
-                    <span>products need attention</span>
-                    <button
-                      type="button"
-                      className="inventory-attention-toggle"
-                      onClick={() => setLowStockExpanded((v) => !v)}
-                    >
-                      {lowStockExpanded ? "Hide details" : "View details"}
-                    </button>
+              <aside className="overview-attention-side">
+                <div className="overview-queue-card">
+                  <div className="chart-card-header">
+                    <div>
+                      <h3 className="chart-title">Fulfillment queue</h3>
+                      <p className="chart-subtitle">Orders waiting for action</p>
+                    </div>
+                    <ClipboardList size={18} className="text-muted" />
                   </div>
-                  {lowStockExpanded && (
-                    <ul className="inventory-attention-list">
-                      {lowStockItems.map((product) => (
-                        <li key={product.id} className="inventory-attention-item">
-                          <div className="inventory-attention-item-info">
-                            <span className="inventory-attention-item-name">
-                              {displayValue(product.title)}
-                            </span>
-                            <span className="inventory-attention-item-meta">
-                              {product.sku || "—"} • {product.category || "Uncategorized"}
-                            </span>
-                          </div>
-                          <span
-                            className={`inventory-attention-stock ${Number(product.stock ?? 0) === 0 ? "out" : "low"}`}
-                          >
-                            {Number(product.stock ?? 0)} left
+                  <div className="overview-queue-list">
+                    {[
+                      ["pending", "Pending", salesReport.statuses.pending],
+                      ["processing", "Processing", salesReport.statuses.processing],
+                      ["shipped", "Shipped", salesReport.statuses.shipped],
+                    ]
+                      .filter(([, , count]) => Number(count) > 0)
+                      .map(([status, label, count]) => (
+                        <button
+                          key={status}
+                          type="button"
+                          className="overview-queue-row"
+                          onClick={() => {
+                            setActiveTab("orders");
+                            setOrdersView(status);
+                            setOrderPage(1);
+                          }}
+                        >
+                          <span className={`status-pill ${status}`}>
+                            <span className="status-dot" />
+                            {label}
                           </span>
-                          <button
-                            type="button"
-                            className="action-btn view-btn"
-                            onClick={() => {
-                              handleOpenEditProduct(product);
-                              setActiveTab("products");
-                            }}
-                            aria-label={`Edit ${displayValue(product.title)}`}
-                          >
-                            <Edit2 size={14} />
-                          </button>
-                        </li>
+                          <span className="overview-queue-count">
+                            <span className={Number(count) > 0 ? "overview-pulse" : ""}>
+                              {count || 0}
+                            </span>
+                          </span>
+                          <ChevronRight size={14} aria-hidden="true" />
+                        </button>
                       ))}
-                    </ul>
-                  )}
-                  <div className="inventory-attention-actions">
+                    {[
+                      salesReport.statuses.pending,
+                      salesReport.statuses.processing,
+                      salesReport.statuses.shipped,
+                    ].every((count) => Number(count) === 0) && (
+                      <p className="overview-queue-empty">No orders waiting in the queue.</p>
+                    )}
+                  </div>
+                  <div className="overview-queue-actions">
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => {
-                        setActiveTab("products");
-                        setProductsView("inventory");
-                        setProductPage(1);
-                      }}
+                      onClick={() =>
+                        setWhatsappMessage(
+                          `Marvel Market order alert: ${salesReport.statuses.pending || 0} pending and ${salesReport.statuses.processing || 0} processing orders need attention.`
+                        )
+                      }
+                      leftIcon={<MessageCircle size={14} />}
                     >
-                      View all inventory
+                      WhatsApp
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="overview-queue-action"
+                      onClick={() => {
+                        setActiveTab("orders");
+                        setOrdersView("all");
+                      }}
+                      rightIcon={<ArrowUpRight size={14} />}
+                    >
+                      Go to Full Page
                     </Button>
                   </div>
-                </>
-              )}
-            </div>
+                </div>
+              </aside>
+            </section>
+
+            <Dialog
+              open={Boolean(overviewDetail)}
+              onOpenChange={(next) => !next && setOverviewDetail(null)}
+            >
+              <DialogContent className="overview-detail-drawer">
+                <DialogTitle>
+                  {overviewDetail === "stock" ? "Inventory attention" : "Orders needing action"}
+                </DialogTitle>
+                <DialogDescription>
+                  {overviewDetail === "stock"
+                    ? "Products currently low or out of stock. Open the full inventory page to adjust stock."
+                    : "Orders waiting in pending, processing or shipped stages."}
+                </DialogDescription>
+                <ul className="overview-detail-list">
+                  {overviewDetail === "stock"
+                    ? lowStockItems.slice(0, 8).map((product) => (
+                        <li key={product.id}>
+                          <span>{displayValue(product.title)}</span>
+                          <span className="overview-detail-meta">
+                            {product.sku || "—"} • {Number(product.stock ?? 0)} left
+                          </span>
+                        </li>
+                      ))
+                    : orders
+                        .filter((order) =>
+                          ["pending", "processing", "shipped"].includes(
+                            String(order.status || "").toLowerCase()
+                          )
+                        )
+                        .slice(0, 8)
+                        .map((order) => (
+                          <li key={order.id}>
+                            <span>
+                              {orderRef(order)} · {displayValue(order.customer_name)}
+                            </span>
+                            <span className="overview-detail-meta">
+                              {displayValue(order.status)} · {money(order.total_amount)}
+                            </span>
+                          </li>
+                        ))}
+                </ul>
+                <div className="overview-detail-actions">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<MessageCircle size={14} />}
+                    onClick={() =>
+                      setWhatsappMessage(
+                        overviewDetail === "stock"
+                          ? `Marvel Market stock alert: ${metrics.lowStockProducts} low-stock and ${outOfStockCount} out-of-stock products need attention.`
+                          : `Marvel Market order alert: ${salesReport.statuses.pending || 0} pending and ${salesReport.statuses.processing || 0} processing orders need attention.`
+                      )
+                    }
+                  >
+                    WhatsApp
+                  </Button>
+                  <Button
+                    variant="accent"
+                    size="sm"
+                    rightIcon={<ArrowUpRight size={14} />}
+                    onClick={() => {
+                      setOverviewDetail(null);
+                      if (overviewDetail === "stock") {
+                        setActiveTab("products");
+                        setProductsView("inventory");
+                      } else {
+                        setActiveTab("orders");
+                        setOrdersView("all");
+                      }
+                    }}
+                  >
+                    Go to Full Page
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+
+            <WhatsAppComposer
+              open={Boolean(whatsappMessage)}
+              onClose={() => setWhatsappMessage(null)}
+              title="Message contact on WhatsApp"
+              defaultMessage={whatsappMessage || ""}
+            />
 
             {/* STORE ANALYTICS — derived from the orders/products/users the console already loads */}
             <OpsReports orders={orders} products={products} users={users} />
@@ -2392,7 +2662,20 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                   <h3 className="chart-title">Recent Platform Transactions</h3>
                   <p className="chart-subtitle">Latest order records fetched live from database</p>
                 </div>
-                <span className="orders-counter-badge">{orders.length} Records</span>
+                <div className="recent-orders-actions">
+                  <span className="orders-counter-badge">{orders.length} Records</span>
+                  <button
+                    type="button"
+                    className="inline-link-btn"
+                    onClick={() => {
+                      setActiveTab("orders");
+                      setOrdersView("all");
+                      setOrderSearch("");
+                    }}
+                  >
+                    View all <ArrowUpRight size={14} />
+                  </button>
+                </div>
               </div>
 
               <div className="table-responsive-wrapper">
@@ -2406,12 +2689,15 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                       <TableHead scope="col">TOTAL AMOUNT</TableHead>
                       <TableHead scope="col">STATUS</TableHead>
                       <TableHead scope="col">DATE</TableHead>
+                      <TableHead scope="col" className="text-right">
+                        ACTION
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {orders.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={7} data-empty className="empty-table-cell">
+                        <TableCell colSpan={8} data-empty className="empty-table-cell">
                           <ShoppingBag size={28} className="empty-icon" />
                           <p>No orders recorded in database yet.</p>
                         </TableCell>
@@ -2449,6 +2735,21 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                           </TableCell>
                           <TableCell className="text-muted text-sm">
                             {formatAdminDate(order.created_at)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <button
+                              type="button"
+                              className="action-btn view-btn"
+                              onClick={() => {
+                                setActiveTab("orders");
+                                setOrdersView("all");
+                                setOrderSearch(orderRef(order));
+                                setOrderPage(1);
+                              }}
+                              aria-label={`View order ${orderRef(order)}`}
+                            >
+                              <Eye size={14} />
+                            </button>
                           </TableCell>
                         </TableRow>
                       ))
@@ -3743,15 +4044,19 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                 ariaLabel="Search orders"
                 clearLabel="Clear order search"
               />
-              {totalOrderPages > 1 && (
-                <div className="toolbar-pagination-group">
-                  <ConsolePagination
-                    currentPage={validOrderPage}
-                    totalPages={totalOrderPages}
-                    onPageChange={setOrderPage}
-                  />
-                </div>
-              )}
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                className="orders-search-btn"
+                onClick={() => {
+                  setOrderPage(1);
+                  document.querySelector('input[aria-label="Search orders"]')?.focus();
+                }}
+                leftIcon={<Filter size={14} />}
+              >
+                Search
+              </Button>
               <div className="toolbar-filters-group">
                 {(orderSearch || ordersView !== "all") && (
                   <button
@@ -3778,23 +4083,50 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                   order records
                   {ordersView !== "all" && ` (${ORDER_STATUS_LABELS[ordersView] || ordersView})`}
                 </span>
-                {totalOrderPages > 1 && (
-                  <span className="text-muted text-sm">
-                    Page <strong>{validOrderPage}</strong> of <strong>{totalOrderPages}</strong>
-                  </span>
-                )}
               </div>
               <div className="table-responsive-wrapper">
                 <Table className="ui-table--cards admin-orders-table">
                   <TableHeader>
                     <TableRow>
                       <TableHead scope="col">Sl. No.</TableHead>
-                      <TableHead scope="col">ORDER ID</TableHead>
+                      <TableHead scope="col">
+                        <button
+                          type="button"
+                          className="table-sort-btn"
+                          onClick={() => toggleOrderSort("id")}
+                        >
+                          ORDER ID {orderSortIndicator("id")}
+                        </button>
+                      </TableHead>
                       <TableHead scope="col">CUSTOMER</TableHead>
                       <TableHead scope="col">ITEMS</TableHead>
-                      <TableHead scope="col">TOTAL AMOUNT</TableHead>
-                      <TableHead scope="col">STATUS</TableHead>
-                      <TableHead scope="col">DATE</TableHead>
+                      <TableHead scope="col">
+                        <button
+                          type="button"
+                          className="table-sort-btn"
+                          onClick={() => toggleOrderSort("amount")}
+                        >
+                          TOTAL AMOUNT {orderSortIndicator("amount")}
+                        </button>
+                      </TableHead>
+                      <TableHead scope="col">
+                        <button
+                          type="button"
+                          className="table-sort-btn"
+                          onClick={() => toggleOrderSort("status")}
+                        >
+                          STATUS {orderSortIndicator("status")}
+                        </button>
+                      </TableHead>
+                      <TableHead scope="col">
+                        <button
+                          type="button"
+                          className="table-sort-btn"
+                          onClick={() => toggleOrderSort("date")}
+                        >
+                          DATE {orderSortIndicator("date")}
+                        </button>
+                      </TableHead>
                       <TableHead scope="col" className="text-right">
                         ACTION
                       </TableHead>
@@ -3888,6 +4220,16 @@ export default function UnifiedAdminConsole({ onNavigateHome, customRole = "admi
                     {label} ({count})
                   </button>
                 ))}
+              </div>
+              <div className="table-pagination-footer orders-pagination-footer">
+                <div className="text-sm text-muted">
+                  Page <strong>{validOrderPage}</strong> of <strong>{totalOrderPages}</strong>
+                </div>
+                <ConsolePagination
+                  currentPage={validOrderPage}
+                  totalPages={totalOrderPages}
+                  onPageChange={setOrderPage}
+                />
               </div>
             </div>
           </div>
